@@ -47,25 +47,6 @@ Git / GitHub	Version control
 
 Future development may incorporate a web framework, database, and frontend to make rating predictions accessible through a website.
 
-📁 Project Structure
-
-NTRPredict/
-│
-├── data/
-│   ├── raw/                 # Original datasets
-│   └── processed/           # Cleaned datasets
-│
-├── notebooks/               # Data exploration and experiments
-│
-├── src/                     # Core Python implementation
-│
-├── models/                  # Trained machine learning models
-│
-├── tests/                   # Algorithm and model testing
-│
-├── .gitignore
-├── requirements.txt
-└── README.md
 
 🚀 Getting Started
 
