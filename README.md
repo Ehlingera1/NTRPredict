@@ -77,9 +77,9 @@ pip install -r requirements.txt
 
 📈 Development Roadmap
 
-* [ ]	Establish project environment and dependencies
-* [ ]	Import and analyze historical tennis data
-* [ ]	Clean and preprocess match datasets
+* [X]	Establish project environment and dependencies
+* [X]	Import and analyze historical tennis data
+* [X]	Clean and preprocess match datasets
 * [ ]	Develop initial rating calculation algorithm
 * [ ]	Implement historical rating simulations
 * [ ]	Engineer predictive model features
