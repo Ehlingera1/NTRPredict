@@ -33,6 +33,11 @@ Potential approaches include:
 
 Models will be evaluated using historical match data and chronological testing to measure their predictive accuracy.
 
+The initial singles rating updater is in `src/ntrp_elo.py`. It starts players
+from supplied NTRP ratings and accepts a pre-match predicted game difference;
+the prediction model can be connected later. Replay matches in date order and
+make each prediction before calling `record_match`.
+
 🛠️ Technology Stack
 
 Technology	Purpose
