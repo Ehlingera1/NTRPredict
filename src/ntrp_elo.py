@@ -12,7 +12,7 @@ class NTRPMarginElo:
         self,
         initial_ratings: Mapping[str, float],
         *,
-        k_base: float = 1.0,
+        k_base: float = .45,
         max_rating_change: float = 0.15,
     ) -> None:
         if not initial_ratings:

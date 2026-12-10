@@ -1,0 +1,60 @@
+NTRP MARGIN-BASED ELO CALCULATION
+
+Purpose
+This prototype replays singles matches chronologically and adjusts each
+player's NTRP-scale rating based on how the actual game margin compares with
+a pre-match predicted game margin.
+
+Initial ratings
+Each player starts with their earliest observed pre-match NTRP rating from
+the dataset. Match counts start at zero. Ratings are kept within the 1.0 to
+7.0 range.
+
+Calculation for each match
+1. The prediction is the expected game difference for Player 1 minus
+   Player 2. This value is called predicted_game_difference.
+2. Calculate the actual game difference:
+
+   actual_difference = games_player1 - games_player2
+
+3. Normalize the prediction error by the total games played:
+
+   normalized_error =
+       (actual_difference - predicted_game_difference)
+       / (games_player1 + games_player2)
+
+4. Calculate each player's experience-adjusted K-factor:
+
+   K_player = 1.0 / (matches_played + 5) ** 0.4
+
+   The match K-factor is the average of both players' K-factors.
+
+5. Calculate and limit Player 1's rating change:
+
+   proposed_change = match_K * normalized_error
+   change = proposed_change limited to the range -0.15 to +0.15
+
+6. Adjust the ratings equally in opposite directions:
+
+   Player 1 new rating = Player 1 old rating + change
+   Player 2 new rating = Player 2 old rating - change
+
+   The change is further limited if needed to keep both ratings between
+   1.0 and 7.0. Both players' match counts then increase by one.
+
+A positive normalized error means Player 1 performed better than predicted
+and gains rating points. A negative error means Player 1 performed worse
+than predicted and loses rating points.
+
+Current limitation
+The replay script currently supplies predicted_game_difference = 0.0 for
+every match because the separate prediction model has not been built yet.
+This is a placeholder, not a meaningful pre-match score prediction. The
+K-factor and maximum change are prototype settings to tune with historical
+testing; this is not the official USTA NTRP formula.
+
+Data handling
+Matches are replayed in date order. The script attempts to skip mirrored
+duplicate rows using the date, unordered player pair, and unordered score.
+This is a heuristic: same-day rematches with the same score could also be
+skipped, so the skipped rows should be reviewed.
