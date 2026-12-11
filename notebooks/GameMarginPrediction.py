@@ -9,8 +9,8 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 root = Path(__file__).resolve().parents[1]
 data_path = root / "data" / "raw" / "SinglesResults_DaytonJan2024.xlsx"
-predictions_path = root / "data" / "processed" / "game_margin_predictions.csv"
-model_path = root / "data" / "processed" / "game_margin_model.joblib"
+predictions_path = root / "data" / "processed" / "Singles" / "game_margin_predictions.csv"
+model_path = root / "data" / "processed" / "Singles" / "game_margin_model.joblib"
 
 
 def load_singles_data(path: Path) -> pd.DataFrame:

@@ -11,9 +11,9 @@ from src.ntrp_elo import NTRPMarginElo
 
 root = Path(__file__).resolve().parents[1]
 input_path = root / "data" / "raw" / "SinglesResults_DaytonJan2024.xlsx"
-output_path = root / "data" / "processed" / "singles_elo_replay.csv"
-final_path = root / "data" / "processed" / "singles_elo_final_ratings.csv"
-model_path = root / "data" / "processed" / "walk_forward_final_model.joblib"
+output_path = root / "data" / "processed" / "Singles" / "singles_elo_replay.csv"
+final_path = root / "data" / "processed" / "Singles" / "singles_elo_final_ratings.csv"
+model_path = root / "data" / "processed" / "Singles" / "walk_forward_final_model.joblib"
 
 required_columns = [
     "Date",
