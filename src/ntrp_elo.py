@@ -6,7 +6,6 @@ from numbers import Integral
 
 
 class NTRPMarginElo:
-    """Update NTRP-scale ratings from predicted and actual game differences."""
 
     def __init__(
         self,

@@ -1,60 +1,175 @@
-NTRP MARGIN-BASED ELO CALCULATION
+NTRP ELO AND WALK-FORWARD GAME-MARGIN MODEL
 
-Purpose
-This prototype replays singles matches chronologically and adjusts each
-player's NTRP-scale rating based on how the actual game margin compares with
-a pre-match predicted game margin.
+PROJECT PURPOSE
 
-Initial ratings
-Each player starts with their earliest observed pre-match NTRP rating from
-the dataset. Match counts start at zero. Ratings are kept within the 1.0 to
-7.0 range.
+This project estimates player ratings on an NTRP-like 1.0-to-7.0 scale by
+replaying singles matches in chronological order. Before each match, a
+LightGBM regression model estimates the expected game difference. After the
+actual score is known, the rating updater compares actual and predicted game
+differences and adjusts both players' ratings.
 
-Calculation for each match
-1. The prediction is the expected game difference for Player 1 minus
-   Player 2. This value is called predicted_game_difference.
-2. Calculate the actual game difference:
+This is an experimental project formula. It is not the official USTA NTRP
+calculation, and its ratings should not be presented as official ratings.
 
-   actual_difference = games_player1 - games_player2
+DATA AND MATCH CLEANING
 
-3. Normalize the prediction error by the total games played:
+The replay uses the singles workbook and requires each usable row to include:
+match date, player and opponent names, both pre-match ratings, and games won
+and lost. Rows missing required values are excluded from the calculation.
+The original workbook is not changed.
 
-   normalized_error =
-       (actual_difference - predicted_game_difference)
-       / (games_player1 + games_player2)
+A match is represented by one player-versus-opponent row. The script attempts
+to remove mirrored records using the date, unordered player pair, and
+unordered game counts. This is a heuristic: a same-day rematch between the
+same players with the same score could also be treated as a duplicate. The
+number of skipped rows is printed and should be checked.
 
-4. Calculate each player's experience-adjusted K-factor:
+INITIAL RATINGS
 
-   K_player = 1.0 / (matches_played + 5) ** 0.4
+Each player's initial calculated rating is their earliest available
+pre-match rating in the cleaned dataset. A player's match count starts at
+zero. Calculated ratings are constrained to the 1.0-to-7.0 range.
 
-   The match K-factor is the average of both players' K-factors.
+WALK-FORWARD PREDICTION PROCESS
 
-5. Calculate and limit Player 1's rating change:
+Matches are sorted by date. The first 20 percent of unique match dates are a
+warm-up period. During warm-up, the expected game difference is set to 0.0;
+this is a neutral baseline, not a LightGBM prediction. The script also keeps
+using this baseline if fewer than 100 earlier unique matches are available.
+The output column prediction_method identifies these rows as
+warmup_zero_baseline.
 
-   proposed_change = match_K * normalized_error
-   change = proposed_change limited to the range -0.15 to +0.15
+For each later date:
 
-6. Adjust the ratings equally in opposite directions:
+1. The model is trained using only matches from strictly earlier dates.
+2. The model feature for a match is the pre-match calculated rating gap:
 
-   Player 1 new rating = Player 1 old rating + change
-   Player 2 new rating = Player 2 old rating - change
+   rating_gap = Player 1 current rating - Player 2 current rating
 
-   The change is further limited if needed to keep both ratings between
-   1.0 and 7.0. Both players' match counts then increase by one.
+3. The target learned from earlier matches is the actual game difference:
 
-A positive normalized error means Player 1 performed better than predicted
-and gains rating points. A negative error means Player 1 performed worse
-than predicted and loses rating points.
+   actual_game_difference = Player 1 games won - Player 2 games won
 
-Current limitation
-The replay script currently supplies predicted_game_difference = 0.0 for
-every match because the separate prediction model has not been built yet.
-This is a placeholder, not a meaningful pre-match score prediction. The
-K-factor and maximum change are prototype settings to tune with historical
-testing; this is not the official USTA NTRP formula.
+4. The LightGBM model predicts a continuous expected game difference for
+   Player 1 minus Player 2. A positive prediction favors Player 1's game
+   margin; a negative prediction favors Player 2's game margin.
+5. All predictions for a date are made before any actual results from that
+   date are used. After those predictions have been recorded, that date's
+   actual results are used to update ratings and become training examples
+   for later dates.
 
-Data handling
-Matches are replayed in date order. The script attempts to skip mirrored
-duplicate rows using the date, unordered player pair, and unordered score.
-This is a heuristic: same-day rematches with the same score could also be
-skipped, so the skipped rows should be reviewed.
+The LightGBM regressor currently uses 150 trees, learning_rate 0.03,
+num_leaves 7, max_depth 3, min_child_samples 30, and reg_lambda 1.0. It uses
+one feature, rating_gap. These settings are experimental and may be tuned by
+comparing walk-forward errors with the baseline.
+
+The code records the rating gap actually available before each match as a
+training feature. Therefore, later model fits learn from the prior replay's
+calculated Elo gaps and actual game margins, not from results that have not
+yet occurred.
+
+RATING UPDATE AFTER EACH MATCH
+
+Let:
+
+  g1 = Player 1 games won
+  g2 = Player 2 games won
+  P  = predicted game difference for Player 1 minus Player 2
+  A  = actual game difference = g1 - g2
+  T  = total games = g1 + g2
+  n1, n2 = each player's match count before this match
+
+A match with zero total games is rejected (for example, a walkover with no
+score) because the normalized error cannot be calculated.
+
+First calculate the normalized prediction error:
+
+  error = (A - P) / T
+
+A positive error means Player 1 performed better than predicted. A negative
+error means Player 1 performed worse than predicted. This is about game
+margin, not just who won: a player may lose but still outperform the
+predicted margin.
+
+The experience-adjusted K-factor for each player is:
+
+  K_player = k_base / (matches_played + 5) ** 0.4
+
+The current k_base is 0.45. The match K-factor is the average of both
+players' K-factors:
+
+  K_match = (K_player1 + K_player2) / 2
+
+Player 1's proposed rating change is:
+
+  proposed_change = K_match * error
+
+The change is limited to at most 0.15 NTRP points in either direction, and
+is further restricted as necessary so both players remain within 1.0 to 7.0.
+Call the resulting change d. Ratings are updated as a zero-sum pair:
+
+  Player 1 new rating = Player 1 old rating + d
+  Player 2 new rating = Player 2 old rating - d
+
+Both match counts increase by one after the update. The two players' changes
+are equal and opposite unless a rating boundary limits the permissible
+change.
+
+ILLUSTRATIVE UPDATE
+
+Suppose Player 1 is expected to lose by 8 games, so P = -8, but actually
+loses by 6 games, so A = -6, across T = 18 total games. Then:
+
+  error = (-6 - (-8)) / 18 = 2 / 18
+
+The positive error means Player 1 did better than expected, so Player 1's
+rating increases and Player 2's decreases. The amount depends on both
+players' pre-match match counts, k_base, and the 0.15 change cap.
+
+BASELINE AND MODEL EVALUATION
+
+For each LightGBM prediction date, baseline_game_difference is the median
+actual game difference from earlier training matches. It is a simple
+benchmark used to compare prediction quality; it is not used for the Elo
+update on LightGBM rows. Walk-forward MAE and RMSE are calculated from rows
+marked lightgbm_walk_forward and compared with this prior-median baseline.
+Warm-up rows use a zero baseline and are not LightGBM evaluation rows.
+
+OUTPUT FILES
+
+singles_elo_replay.csv contains player-perspective match history. Each unique
+match appears twice: once from each player's perspective. The game difference,
+prediction, baseline, and rating change are sign-reversed for the opponent's
+row. The file includes the prediction method, ratings before and after the
+match, and match counts before the match. Rows are grouped by player's first
+appearance and ordered by date within each player's group.
+
+singles_elo_final_ratings.csv contains each player's final calculated rating,
+first observed rating date, latest recorded USTA rating and date when
+available, and absolute difference from that recorded rating. Missing USTA
+comparison data remains blank; it is not a validated zero-error result.
+
+walk_forward_final_model.joblib contains a final LightGBM model fitted after
+the replay using all available replay training rows. It is intended for
+predictions after the dataset's final date. The historical walk-forward
+predictions are generated separately, using only earlier matches for each
+prediction date.
+
+LIMITATIONS AND INTERPRETATION
+
+- The model predicts expected game difference, not a match-win probability
+  or an exact set score.
+- The current model uses only one feature: the calculated rating gap. It may
+  predict zero or a small margin when its training data do not support a
+  stronger estimate for that rating-gap region.
+- The first warm-up portion uses a fixed zero expected margin, not LightGBM.
+- The k_base, change cap, model parameters, and warm-up proportion are
+  experimental settings. They should be selected using chronological
+  validation rather than a few individual matches.
+- Same-day matches are all predicted before that date's results affect
+  ratings, avoiding leakage between matches on the same date. The updates
+  themselves are applied in a stable row order because the source does not
+  provide exact match times.
+- The duplicate-detection key may collapse identical same-day rematches.
+- Predictions and calculated ratings are estimates based on this dataset;
+  they are not official USTA NTRP ratings.
