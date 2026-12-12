@@ -197,6 +197,13 @@ for date_index, match_date in enumerate(dates):
             games_player1=games1,
             games_player2=games2,
         )
+        match_record.update({
+        "date": row["Date"].isoformat(),
+        "pre_match_elo_gap": float(rating_gap),
+        "actual_game_share": games1 / (games1 + games2),
+        "games_player1": games1,
+        "games_player2": games2,
+        })
         match_record["date"] = row["Date"].isoformat()
         match_record["prediction_method"] = prediction_method
         match_record["baseline_prediction"] = day_baseline
@@ -255,6 +262,10 @@ for match in elo.history:
             "opponent_rating_after": float(match["player2_rating_after"]),
             "player_matches_before": matches1_before,
             "opponent_matches_before": matches2_before,
+            "elo_rating_gap": float(match["pre_match_elo_gap"]),
+            "actual_game_share": float(match["actual_game_share"]),
+            "games_won": int(match["games_player1"]),
+            "games_lost": int(match["games_player2"]),
         }
     )
     player_history_rows.append(
@@ -273,6 +284,10 @@ for match in elo.history:
             "opponent_rating_after": float(match["player1_rating_after"]),
             "player_matches_before": matches2_before,
             "opponent_matches_before": matches1_before,
+            "elo_rating_gap": -float(match["pre_match_elo_gap"]),
+            "actual_game_share": 1.0 - float(match["actual_game_share"]),
+            "games_won": int(match["games_player2"]),
+            "games_lost": int(match["games_player1"]),
         }
     )
 
